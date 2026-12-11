@@ -1,0 +1,14 @@
+{
+  "build_id": "20261211T053352Z",
+  "generated_utc": "2026-12-11T05:33:52.054275Z",
+  "event_time_start_utc": "2026-03-28T19:44:30.590000Z",
+  "event_time_end_utc": "2026-10-09T08:44:42.820000Z",
+  "recorded_events": 431,
+  "plots_available": 431,
+  "focal_mechanisms_available": 80,
+  "geophone_comparisons_available": 347,
+  "catalog_sha256": "6c02b60f2e2a8aa017e1e2ef1deb0f78414d21c99ab59d18485ffea9f2525b48",
+  "catalog_name": "catalog_recorded.csv",
+  "elastic_das_git_commit": "3b4b6b5f584a30d3463ad346916800a57b2e4190",
+  "web_product_version": 2
+}
