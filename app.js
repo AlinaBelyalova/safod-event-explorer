@@ -2277,7 +2277,8 @@
     if (rows.length) selectGeophoneComparison();
   }
 
-  // DAS view: "processed" (default) or "original" (the band-passed recording).
+  // DAS view: "processed" (default) or "original" (shown as "Band-pass": the
+  // production band-pass only). The stored value stays "original".
   const DAS_VIEW_STORAGE_KEY = "safod-explorer-das-view-v1";
 
   function dasView() {
@@ -2312,6 +2313,12 @@
       parts.push(`colour ±${processed.clip_nm_per_m_per_s.toPrecision(3)} nm/m/s (${processed.clip_label || "limit"})`);
     }
     return `Processed: ${parts.join("; ")}.`;
+  }
+
+  function bandPassSummary(plot) {
+    const phase = plot.zero_phase === true ? "zero-phase" : plot.zero_phase === false ? "causal" : "";
+    const band = `${fmtHz(plot.fmin_hz)}–${fmtHz(plot.fmax_hz)} Hz${phase ? ` ${phase}` : ""}`;
+    return `Band-pass: ${band} filter, decimated for display; no spatial processing; colour limit from the whole window.`;
   }
 
   function clearOverlay() {
@@ -2392,7 +2399,7 @@
 
     if (els.dialogPlot.src !== plotUrl) els.plotLink.classList.add("loading");
     els.dialogPlot.src = plotUrl;
-    els.dialogPlot.alt = shown.view === "processed" ? "Processed DAS event plot" : "Original DAS event plot";
+    els.dialogPlot.alt = shown.view === "processed" ? "Processed DAS event plot" : "Band-pass DAS event plot";
     els.plotLink.href = plotUrl;
     els.fullImageLink.href = plotUrl;
     els.plotLink.classList.remove("hidden");
@@ -2404,6 +2411,7 @@
     els.dasViewProcessed.setAttribute("aria-pressed", String(shown.view === "processed"));
     els.dasViewOriginal.setAttribute("aria-pressed", String(shown.view === "original"));
     els.dasViewProcessed.title = hasProcessed ? processedSummary(plot.processed) : "";
+    els.dasViewOriginal.title = hasProcessed ? bandPassSummary(plot) : "";
 
     els.arrivalsToggle.classList.toggle("hidden", !canShowArrivals);
     els.arrivalsToggle.setAttribute("aria-pressed", useArrivals ? "true" : "false");
