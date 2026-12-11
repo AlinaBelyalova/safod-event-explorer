@@ -724,12 +724,16 @@
   }
 
   // ---- Basemaps -------------------------------------------------------------
-  // Default is OpenStreetMap; the layer button (top left) switches to the
-  // others. ArcGIS tile URLs are {z}/{y}/{x} (row before column), unlike the
+  // Default is OpenStreetMap with its colours toned down in CSS
+  // (.tiles-muted), so the coloured events stand out while roads, towns and
+  // terrain stay readable; the layer button (top left) switches to the
+  // others, including the full-colour OSM. ArcGIS tile URLs are {z}/{y}/{x} (row before column), unlike the
   // OSM {z}/{x}/{y} convention.
   //
   // Coverage was checked tile by tile at SAFOD, the Big Sur coast and three
   // open-Pacific points out to 126.5 W (2026-12-09):
+  //   Esri Light Gray z16 land and sea (checked 2026-12-11; plain fill
+  //                   beyond z14 in open country, labels sparse);
   //   OSM             full coverage to z19, land and sea;
   //   Esri Imagery    z19 on land, open sea only to z13;
   //   USGS Topo       z16 on land; 404 offshore from z10-z13 on;
@@ -743,10 +747,11 @@
   // Not used: USGS Imagery (black tiles over the ocean and stair-step gaps
   // along the coast) and USGS 3DEP Shaded Relief (missing levels, e.g. 404
   // at z9 over Parkfield, and too faint to read).
-  // The storage key is versioned so that an old saved choice does not
-  // override the Streets default.
+  // CARTO Positron would be the usual light base but now needs an API key.
+  // A choice saved in the browser (key v2) is kept; only visitors who never
+  // picked a basemap get the light default.
   const BASEMAP_STORAGE_KEY = "safod-explorer-basemap-v2";
-  const DEFAULT_BASEMAP = "Streets (OSM)";
+  const DEFAULT_BASEMAP = "Streets, muted (OSM)";
   const COLOR_MODE_STORAGE_KEY = "safod-explorer-color-mode";
 
   function readPreference(key) {
@@ -785,6 +790,14 @@
         '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     });
 
+    const osmMuted = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      ...common,
+      maxNativeZoom: 19,
+      className: "tiles-muted",
+      attribution:
+        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+    });
+
     // On high-DPI screens request one zoom level deeper at half the tile size,
     // so the imagery is drawn at full screen resolution. Leaflet adds 1 to the
     // requested zoom and subtracts 1 from maxZoom in that mode, hence the
@@ -803,6 +816,16 @@
       ...common,
       maxNativeZoom: 19,
       attribution: "Labels &copy; Esri, HERE, Garmin, OpenStreetMap contributors",
+    });
+
+    const lightGray = L.tileLayer(esri("Canvas/World_Light_Gray_Base"), {
+      ...common,
+      maxNativeZoom: 16,
+      attribution: "Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors",
+    });
+    const lightGrayLabels = L.tileLayer(esri("Canvas/World_Light_Gray_Reference"), {
+      ...common,
+      maxNativeZoom: 16,
     });
 
     const usgsTopo = L.tileLayer(tnm("USGSTopo"), {
@@ -832,7 +855,9 @@
     // tiles[0] is the layer whose health is monitored; background is the
     // basemap's water colour, shown where a tile is missing.
     const basemaps = {
+      "Streets, muted (OSM)": { tiles: [osmMuted], background: "#c9dadf" },
       "Streets (OSM)": { tiles: [osm], background: "#aad3df" },
+      "Light gray (Esri)": { tiles: [lightGray, lightGrayLabels], background: "#d0cfd4" },
       "Satellite (Esri)": { tiles: [makeImagery(), imageryLabels], background: "#0b1d2b" },
       "Topo (USGS)": { tiles: [usgsTopo], background: "#bce6ff" },
       "Ocean + bathymetry (Esri)": { tiles: [oceanBase, oceanLabels], background: "#8fb2dd" },
@@ -1594,7 +1619,7 @@
 
   function initCursorReadout() {
     const Readout = L.Control.extend({
-      options: { position: "bottomleft" },
+      options: { position: "bottomright" },
       onAdd() {
         const div = L.DomUtil.create("div", "cursor-readout hidden");
         div.setAttribute("aria-hidden", "true");
@@ -1775,6 +1800,14 @@
     }
   }
 
+  // The map legend starts folded on narrow screens, where it would cover
+  // much of the map; it is a <details> element, so no further code is needed.
+  function initMapLegend() {
+    const legend = document.getElementById("mapLegend");
+    if (!legend || typeof window.matchMedia !== "function") return;
+    if (window.matchMedia("(max-width: 900px)").matches) legend.open = false;
+  }
+
   function initMap() {
     state.map = L.map("map", {
       preferCanvas: true,
@@ -1788,8 +1821,10 @@
     // basemap and data credits that the tile providers require stay.
     state.map.attributionControl.setPrefix(false);
     initBasemaps();
+    initMapLegend();
     initMapButtons();
-    L.control.scale({ imperial: false, maxWidth: 160 }).addTo(state.map);
+    // Bottom right: the legend card occupies the bottom-left corner.
+    L.control.scale({ imperial: false, maxWidth: 140, position: "bottomright" }).addTo(state.map);
     initCursorReadout();
 
     state.eventLayer = L.layerGroup().addTo(state.map);
@@ -2060,7 +2095,16 @@
         },
         onEachFeature: (feature, layer) => {
           const name = feature?.properties?.name;
-          if (name) layer.bindTooltip(escapeHtml(name));
+          if (feature?.properties?.kind === "wellhead") {
+            // Permanent label so the borehole is easy to find at any zoom.
+            layer.bindTooltip("SAFOD", {
+              permanent: true, direction: "right", offset: [8, 0], className: "safod-label",
+            });
+            if (name) layer.on("mouseover", () => layer.setTooltipContent(escapeHtml(name)));
+            layer.on("mouseout", () => layer.setTooltipContent("SAFOD"));
+          } else if (name) {
+            layer.bindTooltip(escapeHtml(name));
+          }
         },
       }).addTo(state.map);
     } catch (error) {
@@ -2087,8 +2131,8 @@
     L.geoJSON(filtered, {
       style: {
         color: "#c62828",
-        weight: 3,
-        opacity: 0.9,
+        weight: 2.5,
+        opacity: 0.85,
       },
       onEachFeature: (feature, layer) => {
         const p = feature.properties || {};
@@ -2215,9 +2259,9 @@
     applyFilters();
   }
 
-  function metadataItem(label, value) {
+  function metadataItem(label, value, wide = false) {
     return `
-      <div class="metadata-item">
+      <div class="metadata-item${wide ? " wide" : ""}">
         <div class="label">${escapeHtml(label)}</div>
         <div class="value">${escapeHtml(value ?? "—")}</div>
       </div>
@@ -2233,7 +2277,6 @@
   function resetGeophonePanel() {
     els.geophonePanel.classList.add("hidden");
     els.geophoneToggle.setAttribute("aria-expanded", "false");
-    els.geophoneToggle.textContent = "Show geophone + DAS trace";
     els.geophoneImage.removeAttribute("src");
     els.geophoneImageLink.removeAttribute("href");
     els.geophoneImageLink.classList.add("hidden");
@@ -2268,8 +2311,6 @@
     const opening = els.geophonePanel.classList.contains("hidden");
     els.geophonePanel.classList.toggle("hidden", !opening);
     els.geophoneToggle.setAttribute("aria-expanded", String(opening));
-    els.geophoneToggle.textContent = opening
-      ? "Hide geophone + DAS trace" : "Show geophone + DAS trace";
     if (!opening) return;
     const rows = state.currentEvent?.geophone_comparisons || [];
     els.geophoneUnavailable.classList.toggle("hidden", rows.length > 0);
@@ -2415,7 +2456,7 @@
 
     els.arrivalsToggle.classList.toggle("hidden", !canShowArrivals);
     els.arrivalsToggle.setAttribute("aria-pressed", useArrivals ? "true" : "false");
-    els.arrivalsToggle.textContent = useArrivals ? "Hide P/S arrivals" : "Show P/S arrivals";
+    els.arrivalsToggle.title = useArrivals ? "Hide predicted P/S arrivals" : "Show predicted P/S arrivals";
 
     clearOverlay();
     if (useArrivals && overlayArrivals) drawArrivals(plot, shown.overlay);
@@ -2464,11 +2505,10 @@
     els.dialogSubtitle.textContent = event.location_name || "SAFOD / Parkfield region";
 
     els.dialogMetadata.innerHTML = [
-      metadataItem("Origin (UTC)", fmtTime(event.origin_time_utc)),
-      metadataItem("Latitude", `${event.latitude.toFixed(5)}°`),
-      metadataItem("Longitude", `${event.longitude.toFixed(5)}°`),
+      metadataItem("Origin (UTC)", fmtTime(event.origin_time_utc), true),
+      metadataItem("Epicenter (lat, lon)", `${event.latitude.toFixed(5)}°, ${event.longitude.toFixed(5)}°`, true),
       metadataItem("Catalog depth", fmtNumber(event.depth_km, 2, " km")),
-      metadataItem("Hypocenter–cable distance", fmtNumber(event.min_3d_distance_to_cable_km, 2, " km")),
+      metadataItem("Hypocenter–cable", fmtNumber(event.min_3d_distance_to_cable_km, 2, " km")),
       metadataItem(
         "Crossline",
         finite(event.source_crossline_m)
@@ -2479,8 +2519,8 @@
       metadataItem("Recording", event.recording_label || "—"),
       ...(focalMechanismFor(event)
         ? [
-            metadataItem("Focal NP1 (S/D/R)", fmtNodalPlane(focalMechanismFor(event).np1)),
-            metadataItem("Focal NP2 (S/D/R)", fmtNodalPlane(focalMechanismFor(event).np2)),
+            metadataItem("Focal NP1 (S/D/R)", fmtNodalPlane(focalMechanismFor(event).np1), true),
+            metadataItem("Focal NP2 (S/D/R)", fmtNodalPlane(focalMechanismFor(event).np2), true),
           ]
         : []),
     ].join("");
@@ -2509,11 +2549,34 @@
     }
 
     if (!els.dialog.open) els.dialog.showModal();
+    fitPlotHeight();
     history.replaceState(null, "", `#event=${encodeURIComponent(event.event_id)}`);
     setHighlight(event);
     updateEventNavigation();
     updateDialogStar();
     preloadNeighbourPlot(1);
+  }
+
+  // Shrink the DAS plot so that, with the dialog scrolled to the top, the whole
+  // record fits between the toolbar and the footer. The space above the plot
+  // depends on the event (one or two rows of facts), so it is measured.
+  // The geophone panel, when open, pushes the plot down; that is accepted.
+  function fitPlotHeight() {
+    try {
+      const dialog = els.dialog;
+      if (!dialog?.open || typeof dialog.querySelector !== "function") return;
+      const header = dialog.querySelector(".dialog-header");
+      const footer = dialog.querySelector(".dialog-footer");
+      const toolbar = dialog.querySelector(".plot-toolbar");
+      const heights = [header, footer, toolbar, els.dialogMetadata].map((el) => el?.offsetHeight);
+      if (!heights.every(finite) || !finite(window.innerHeight)) return;
+      // dialog margin (40) + body padding (14 + 18) + metadata gap (12) +
+      // plot margin (12) + borders (2) + legend line (~26)
+      const avail = window.innerHeight - heights.reduce((a, b) => a + b, 0) - 124;
+      els.plotLink.style.setProperty("--plot-max-h", `${Math.max(360, Math.floor(avail))}px`);
+    } catch (_) {
+      // Layout measurement is a refinement only; the CSS fallback applies.
+    }
   }
 
   // ---- Previous / next event -------------------------------------------------
@@ -2718,6 +2781,7 @@
     window.addEventListener("resize", () => {
       renderTimeline();
       scheduleSection();
+      fitPlotHeight();
     });
   }
 
