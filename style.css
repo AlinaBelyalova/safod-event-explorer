@@ -687,8 +687,7 @@ input[type="search"]:focus, input[type="date"]:focus, input[type="text"]:focus, 
 .leaflet-control-layers-base label { padding: 2px 0; cursor: pointer; }
 .leaflet-control-layers-selector { accent-color: var(--accent); }
 .leaflet-control-attribution { font-size: 0.66rem; color: var(--muted); background: rgba(255, 255, 255, 0.75) !important; border-radius: 6px 0 0 0; }
-/* OpenStreetMap with its colours toned down: details stay, events stand out. */
-.tiles-muted { filter: saturate(0.3) brightness(1.03) contrast(0.92); }
+
 .leaflet-control-scale { margin-bottom: 6px !important; }
 .leaflet-control-scale-line {
   border-color: var(--text-2);

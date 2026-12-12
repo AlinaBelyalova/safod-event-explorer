@@ -11,7 +11,7 @@
     href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
     crossorigin=""
   >
-  <link rel="stylesheet" href="style.css?v=20261211T205350Z">
+  <link rel="stylesheet" href="style.css?v=20261212T023048Z">
 </head>
 <body>
   <header class="topbar">
@@ -24,10 +24,10 @@
       <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 17h5l2.5-7 4 14 3.5-18 3.5 15 2.5-6H30"/></svg>
       <div class="brand-text">
         <h1>SAFOD Deep-DAS Earthquake Explorer</h1>
-        <p class="subtitle">Recorded earthquakes around SAFOD · catalog + DAS event QC</p>
       </div>
     </div>
-    <div id="statusSummary" class="status-summary">Loading…</div>
+    <!-- Counts are in the sidebar; the element stays for app.js but is not shown. -->
+    <div id="statusSummary" class="status-summary hidden" aria-hidden="true"></div>
   </header>
 
   <main class="layout">
@@ -337,12 +337,12 @@
   </dialog>
 
   <script>
-    window.SAFOD_BUILD_ID = "20261211T205350Z";
+    window.SAFOD_BUILD_ID = "20261212T023048Z";
   </script>
   <script
     src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
     crossorigin=""
   ></script>
-  <script src="app.js?v=20261211T205350Z"></script>
+  <script src="app.js?v=20261212T023048Z"></script>
 </body>
 </html>

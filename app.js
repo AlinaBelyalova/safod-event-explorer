@@ -724,34 +724,26 @@
   }
 
   // ---- Basemaps -------------------------------------------------------------
-  // Default is OpenStreetMap with its colours toned down in CSS
-  // (.tiles-muted), so the coloured events stand out while roads, towns and
-  // terrain stay readable; the layer button (top left) switches to the
-  // others, including the full-colour OSM. ArcGIS tile URLs are {z}/{y}/{x} (row before column), unlike the
-  // OSM {z}/{x}/{y} convention.
+  // Three bases only: OpenStreetMap (default), Esri satellite with place
+  // labels, and USGS topo; the layer button (top left) switches between them.
+  // ArcGIS tile URLs are {z}/{y}/{x} (row before column), unlike the OSM
+  // {z}/{x}/{y} convention.
   //
   // Coverage was checked tile by tile at SAFOD, the Big Sur coast and three
   // open-Pacific points out to 126.5 W (2026-12-09):
-  //   Esri Light Gray z16 land and sea (checked 2026-12-11; plain fill
-  //                   beyond z14 in open country, labels sparse);
   //   OSM             full coverage to z19, land and sea;
   //   Esri Imagery    z19 on land, open sea only to z13;
-  //   USGS Topo       z16 on land; 404 offshore from z10-z13 on;
-  //   Esri Ocean      z13 (placeholder beyond);
-  //   Esri Relief     z13 near the coast, open sea only to z10.
+  //   USGS Topo       z16 on land; 404 offshore from z10-z13 on.
   // ArcGIS servers normally fill gaps with an opaque grey/blue "Map data not
   // yet available" tile; blankTile=false makes them return 404 instead. A
   // missing tile is then drawn transparent over a map background in that
   // basemap's own water colour (sampled from its tiles), so open ocean stays
   // seamless instead of showing placeholders or grey holes.
-  // Not used: USGS Imagery (black tiles over the ocean and stair-step gaps
-  // along the coast) and USGS 3DEP Shaded Relief (missing levels, e.g. 404
-  // at z9 over Parkfield, and too faint to read).
-  // CARTO Positron would be the usual light base but now needs an API key.
-  // A choice saved in the browser (key v2) is kept; only visitors who never
-  // picked a basemap get the light default.
+  // Removed on 2026-12-11 to keep the choice short: muted OSM, Esri light
+  // gray, Esri ocean, Esri shaded relief (all events are on land). A saved
+  // choice of a removed base falls back to the default.
   const BASEMAP_STORAGE_KEY = "safod-explorer-basemap-v2";
-  const DEFAULT_BASEMAP = "Streets, muted (OSM)";
+  const DEFAULT_BASEMAP = "Streets (OSM)";
   const COLOR_MODE_STORAGE_KEY = "safod-explorer-color-mode";
 
   function readPreference(key) {
@@ -790,14 +782,6 @@
         '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
     });
 
-    const osmMuted = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-      ...common,
-      maxNativeZoom: 19,
-      className: "tiles-muted",
-      attribution:
-        '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-    });
-
     // On high-DPI screens request one zoom level deeper at half the tile size,
     // so the imagery is drawn at full screen resolution. Leaflet adds 1 to the
     // requested zoom and subtracts 1 from maxZoom in that mode, hence the
@@ -818,16 +802,6 @@
       attribution: "Labels &copy; Esri, HERE, Garmin, OpenStreetMap contributors",
     });
 
-    const lightGray = L.tileLayer(esri("Canvas/World_Light_Gray_Base"), {
-      ...common,
-      maxNativeZoom: 16,
-      attribution: "Basemap &copy; Esri, HERE, Garmin, &copy; OpenStreetMap contributors",
-    });
-    const lightGrayLabels = L.tileLayer(esri("Canvas/World_Light_Gray_Reference"), {
-      ...common,
-      maxNativeZoom: 16,
-    });
-
     const usgsTopo = L.tileLayer(tnm("USGSTopo"), {
       ...common,
       maxNativeZoom: 16,
@@ -836,32 +810,12 @@
         'target="_blank" rel="noopener">USGS The National Map</a>',
     });
 
-    const oceanBase = L.tileLayer(esri("Ocean/World_Ocean_Base"), {
-      ...common,
-      maxNativeZoom: 13,
-      attribution: "Ocean &copy; Esri, Garmin, GEBCO, NOAA NGDC, and other contributors",
-    });
-    const oceanLabels = L.tileLayer(esri("Ocean/World_Ocean_Reference"), {
-      ...common,
-      maxNativeZoom: 13,
-    });
-
-    const relief = L.tileLayer(esri("World_Shaded_Relief"), {
-      ...common,
-      maxNativeZoom: 13,
-      attribution: "Relief &copy; Esri",
-    });
-
     // tiles[0] is the layer whose health is monitored; background is the
     // basemap's water colour, shown where a tile is missing.
     const basemaps = {
-      "Streets, muted (OSM)": { tiles: [osmMuted], background: "#c9dadf" },
       "Streets (OSM)": { tiles: [osm], background: "#aad3df" },
-      "Light gray (Esri)": { tiles: [lightGray, lightGrayLabels], background: "#d0cfd4" },
       "Satellite (Esri)": { tiles: [makeImagery(), imageryLabels], background: "#0b1d2b" },
       "Topo (USGS)": { tiles: [usgsTopo], background: "#bce6ff" },
-      "Ocean + bathymetry (Esri)": { tiles: [oceanBase, oceanLabels], background: "#8fb2dd" },
-      "Shaded relief (Esri)": { tiles: [relief], background: "#9ebcd8" },
     };
     const layers = {};
     Object.entries(basemaps).forEach(([name, b]) => {
@@ -1678,6 +1632,7 @@
     if (!el) return;
     const mode = state.colorMode;
     const scales = state.colorScales;
+    el.title = "";
 
     if (mode === "geometry") {
       const counts = new Map();
@@ -1725,7 +1680,8 @@
     const { maxDepth } = scales.depth;
     el.innerHTML = rampLegendHtml(
       "Catalog depth", "km b.s.l.", DEPTH_STOPS, niceDepthTicks(maxDepth), false
-    ) + '<div class="legend-note">events above sea level share the ≤0 colour</div>';
+    );
+    el.title = "Events above sea level share the ≤0 colour.";
   }
 
   function renderMagnitudeLegend() {
@@ -1770,8 +1726,8 @@
       <div class="legend-title">Magnitude</div>
       <svg class="legend-mag-svg" width="${x - 16 + pad}" height="${height + 16}" role="img"
            aria-label="Marker size for magnitudes ${steps.join(", ")}">${circles}</svg>
-      ${typeText ? `<div class="legend-note">catalog magnitude types: ${escapeHtml(typeText)}</div>` : ""}
     `;
+    el.title = typeText ? `Catalog magnitude types: ${typeText}` : "";
   }
 
   function setColorMode(mode) {
