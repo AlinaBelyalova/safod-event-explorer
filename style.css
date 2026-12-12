@@ -985,7 +985,7 @@ body.pseudo-fullscreen .map-shell { position: fixed; inset: 0; z-index: 1500; }
 
 /* ---- Event dialog ---------------------------------------------------------------- */
 .event-dialog {
-  width: min(1200px, calc(100vw - 40px));
+  width: min(1500px, calc(100vw - 40px));
   max-height: calc(100vh - 40px);
   max-height: calc(100dvh - 40px);
   padding: 0;
@@ -1044,7 +1044,7 @@ body.pseudo-fullscreen .map-shell { position: fixed; inset: 0; z-index: 1500; }
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
   gap: 2px 0;
-  margin-bottom: 14px;
+  margin: 0;
   padding: 6px 4px;
   border-radius: var(--radius);
   background: var(--surface-2);
@@ -1057,7 +1057,35 @@ body.pseudo-fullscreen .map-shell { position: fixed; inset: 0; z-index: 1500; }
 .metadata-item .label { color: var(--muted); font-size: 0.68rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .metadata-item .value { font-size: 0.92rem; font-weight: 600; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 
-.plot-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.plot-toolbar { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; flex-wrap: wrap; min-height: 34px; }
+
+/* Plot + facts. The plot box (--plot-w x --plot-h, set by fitPlotSize) depends
+   only on the window size. Narrow screens: facts below the plot. */
+.dialog-main { --facts-w: 236px; --legend-h: 26px; margin-top: 14px; }
+.plot-column { min-width: 0; }
+.facts-column { margin-top: 12px; }
+.facts-column .star-note { margin: 12px 0 0; }
+/* Between the phone layout and the side-by-side layout the dialog fills the
+   height, so facts of different length below the plot do not move it. */
+@media (min-width: 901px) and (max-width: 999px) {
+  .event-dialog[open] { height: calc(100vh - 40px); height: calc(100dvh - 40px); }
+}
+@media (min-width: 1000px) {
+  .dialog-main {
+    display: grid;
+    grid-template-columns: auto var(--facts-w);
+    column-gap: 18px;
+    align-items: start;
+    justify-content: center;
+  }
+  /* The P/S legend line is always reserved, so the plot never moves. */
+  .plot-column { min-height: calc(var(--plot-h, 0px) + 2px + var(--legend-h)); }
+  .facts-column { margin-top: 0; }
+  .facts-column .metadata-grid { grid-template-columns: 1fr; margin: 0; padding: 8px 2px; }
+  .facts-column .metadata-item { padding: 6px 12px; }
+  .facts-column .metadata-item.wide { grid-column: auto; }
+  .facts-column .star-note { flex-direction: column; align-items: stretch; gap: 6px; }
+}
 .plot-toolbar .field { margin: 0; min-width: 220px; }
 .plot-toolbar-buttons { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
 
@@ -1072,11 +1100,10 @@ body.pseudo-fullscreen .map-shell { position: fixed; inset: 0; z-index: 1500; }
   overflow: hidden;
 }
 .plot-link img { display: block; width: 100%; height: auto; transition: opacity 0.2s; }
-/* The DAS plot is shrunk to fit the dialog height, so the whole record is
-   visible without scrolling; the link box hugs the image so the P/S overlay
-   (inset 0) stays on the image's own axes. */
-#plotLink { width: fit-content; min-width: min(100%, 480px); max-width: 100%; margin-left: auto; margin-right: auto; }
-#plotLink img { width: auto; max-width: 100%; max-height: max(360px, calc(100vh - 290px)); max-height: var(--plot-max-h, max(360px, calc(100dvh - 290px))); }
+/* The link box hugs the image so the P/S overlay (inset 0) stays on the
+   image's own axes. */
+#plotLink { width: fit-content; max-width: 100%; margin: 0 auto; }
+#plotLink img { width: var(--plot-w, 100%); height: var(--plot-h, auto); max-width: none; }
 
 .plot-overlay { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .plot-overlay path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
@@ -1222,12 +1249,7 @@ body.pseudo-fullscreen .map-shell { position: fixed; inset: 0; z-index: 1500; }
   .plot-toolbar-buttons .segmented { grid-column: 1 / -1; }
   .plot-toolbar-buttons .segmented button { flex: 1 1 0; }
   .plot-toolbar-buttons .button { padding: 0 8px; }
-  /* On a phone the plot comes first; the event facts follow below it. */
-  .dialog-body { display: flex; flex-direction: column; }
-  .dialog-body > .metadata-grid { order: 10; margin: 12px 0 0; }
   .metadata-item { padding: 4px 8px; }
-  #plotLink { min-width: 100%; }
-  #plotLink img { max-height: none; width: 100%; }
   .section-head { flex-wrap: wrap; }
   .star-note { flex-direction: column; align-items: stretch; gap: 6px; }
 }

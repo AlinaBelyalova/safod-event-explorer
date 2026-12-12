@@ -2272,6 +2272,8 @@
     els.geophoneUnavailable.classList.toggle("hidden", rows.length > 0);
     els.geophoneSelectorWrap.classList.toggle("hidden", rows.length < 2);
     if (rows.length) selectGeophoneComparison();
+    // The panel sits under the plot; bring it into view.
+    els.geophonePanel.scrollIntoView?.({ block: "nearest" });
   }
 
   // DAS view: "processed" (default) or "original" (shown as "Band-pass": the
@@ -2505,7 +2507,7 @@
     }
 
     if (!els.dialog.open) els.dialog.showModal();
-    fitPlotHeight();
+    fitPlotSize();
     history.replaceState(null, "", `#event=${encodeURIComponent(event.event_id)}`);
     setHighlight(event);
     updateEventNavigation();
@@ -2517,19 +2519,61 @@
   // record fits between the toolbar and the footer. The space above the plot
   // depends on the event (one or two rows of facts), so it is measured.
   // The geophone panel, when open, pushes the plot down; that is accepted.
-  function fitPlotHeight() {
+  // The DAS plot gets one size per window size, the same for every event: as
+  // large as the window allows next to the facts column (below it on narrow
+  // screens). All web plots share one aspect ratio (2200 x 1210 px), so the
+  // box is set explicitly and nothing in the event (facts, note, toggles)
+  // can change it. On wide screens the dialog is sized to hug plot + facts.
+  const PLOT_ASPECT = 2200 / 1210;
+  const WIDE_DIALOG = "(min-width: 1000px)";
+  const DIALOG_MAX_W = 1500;
+
+  function fitPlotSize() {
     try {
       const dialog = els.dialog;
-      if (!dialog?.open || typeof dialog.querySelector !== "function") return;
-      const header = dialog.querySelector(".dialog-header");
-      const footer = dialog.querySelector(".dialog-footer");
-      const toolbar = dialog.querySelector(".plot-toolbar");
-      const heights = [header, footer, toolbar, els.dialogMetadata].map((el) => el?.offsetHeight);
-      if (!heights.every(finite) || !finite(window.innerHeight)) return;
-      // dialog margin (40) + body padding (14 + 18) + metadata gap (12) +
-      // plot margin (12) + borders (2) + legend line (~26)
-      const avail = window.innerHeight - heights.reduce((a, b) => a + b, 0) - 124;
-      els.plotLink.style.setProperty("--plot-max-h", `${Math.max(360, Math.floor(avail))}px`);
+      const body = els.dialogBody;
+      if (!dialog?.open || !body || typeof window.getComputedStyle !== "function") return;
+      const px = (value) => parseFloat(value) || 0;
+      const style = window.getComputedStyle(body);
+      const padX = px(style.paddingLeft) + px(style.paddingRight);
+      const plotStyle = window.getComputedStyle(els.plotLink);
+      const border = px(plotStyle.borderLeftWidth) + px(plotStyle.borderRightWidth);
+      const wide = Boolean(window.matchMedia?.(WIDE_DIALOG).matches);
+      let width;
+      let dialogWidth = "";
+      let dialogHeight = "";
+      if (wide) {
+        const main = dialog.querySelector(".dialog-main");
+        const mainStyle = window.getComputedStyle(main);
+        const side = px(mainStyle.getPropertyValue("--facts-w")) + px(mainStyle.columnGap);
+        const header = dialog.querySelector(".dialog-header")?.offsetHeight || 0;
+        const footer = dialog.querySelector(".dialog-footer")?.offsetHeight || 0;
+        const toolbar = dialog.querySelector(".plot-toolbar")?.offsetHeight || 0;
+        const mainTop = px(mainStyle.marginTop);
+        const legend = px(mainStyle.getPropertyValue("--legend-h"));
+        // dialog margins (40) + body padding + gap under the toolbar + plot
+        // borders + the reserved P/S legend line
+        const availH = window.innerHeight - 40 - header - footer - toolbar
+          - px(style.paddingTop) - px(style.paddingBottom) - mainTop - border - legend;
+        const maxDialogW = Math.min(DIALOG_MAX_W, window.innerWidth - 40);
+        const availW = maxDialogW - padX - side - border;
+        width = Math.floor(Math.min(availW, availH * PLOT_ASPECT));
+        width = Math.max(420, width);
+        dialogWidth = `${width + border + side + padX}px`;
+        // Fixed height too (a tall facts column scrolls), so the dialog never
+        // re-centres and the plot never moves between events.
+        const used = window.innerHeight - 40 - availH;
+        dialogHeight = `${Math.min(window.innerHeight - 40, Math.round(used + width / PLOT_ASPECT))}px`;
+      } else {
+        dialog.style.width = "";
+        dialog.style.height = "";
+        width = Math.floor(body.clientWidth - padX - border);
+      }
+      if (!finite(width) || width <= 0) return;
+      dialog.style.width = dialogWidth;
+      dialog.style.height = dialogHeight;
+      dialog.style.setProperty("--plot-w", `${width}px`);
+      dialog.style.setProperty("--plot-h", `${Math.round(width / PLOT_ASPECT)}px`);
     } catch (_) {
       // Layout measurement is a refinement only; the CSS fallback applies.
     }
@@ -2737,7 +2781,7 @@
     window.addEventListener("resize", () => {
       renderTimeline();
       scheduleSection();
-      fitPlotHeight();
+      fitPlotSize();
     });
   }
 
